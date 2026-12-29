@@ -45,6 +45,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .plot text{font-size:11.5px;fill:var(--mut)}
 .tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 3px 12px #0002;padding:6px 9px;font-size:.84rem;white-space:nowrap;z-index:2}
 .tip b{font-size:1rem}
+.pcts{display:flex;margin-top:5px;padding-top:5px;border-top:1px solid var(--line);font-size:.76rem;font-variant-numeric:tabular-nums}
+.pcts span{flex:1;text-align:center;padding:0 3px;border-left:2px solid transparent}.pcts i{display:block;font-style:normal;color:var(--mut)}
+.pcts .at{border-left-color:var(--acc)}.pcts.over{border-right:2px solid var(--acc)}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.84rem;color:var(--mut);margin-top:8px}
 .legend i{display:inline-block;width:20px;vertical-align:middle;margin-right:5px;border-top:2px solid}
 .scroll{overflow-x:auto}
@@ -117,9 +120,10 @@ th small{display:none;font-weight:400;color:var(--mut)}
 <div id="charts"></div>
 
 <section class="card">
-  <h2>Všechna měření</h2>
-  <div class="meta">Pod hodnotou je percentil podle zvolené normy.</div>
-  <div class="scroll" id="log"></div>
+  <details id="logBox"><summary style="font-size:1.1rem">Všechna měření <span class="meta" id="logCount"></span></summary>
+    <div class="meta">Pod hodnotou je percentil podle zvolené normy.</div>
+    <div class="scroll" id="log"></div>
+  </details>
 </section>
 
 <section class="card">
@@ -165,7 +169,7 @@ th small{display:none;font-weight:400;color:var(--mut)}
     <li>BMI a hmotnost k výšce se počítají jen z hodnot zapsaných ke stejnému dni.</li>
   </ul></details>
   <div class="sub"><b>Pomůcka, ne náhrada lékaře.</b> O růstu vypovídá průběh křivky v čase, ne jedno měření. Pokud se křivka výrazně odchýlí od svého pásma, poraďte se s pediatrem.</div>
-  <div class="meta" style="margin-top:6px">Data ověřena 29. 12. 2026 · verze 1.1.0</div>
+  <div class="meta" style="margin-top:6px">Data ověřena 29. 12. 2026 · verze 1.2.0</div>
 </section>
 </main>
 <script>
@@ -542,7 +546,10 @@ function drawChart(box, o) { // o: metric, ref, sex, birth, pts, win, zero, lyin
     cur = i; const p = dm.vis[i]; if (!p) { tip.hidden = true; hl.setAttribute("visibility", "hidden"); return; }
     hl.setAttribute("cx", X(p.x)); hl.setAttribute("cy", Y(p.y)); hl.setAttribute("visibility", "visible");
     const pc = percentile(ref, mt.id, sex, p.x, p.y, p.lying);
-    tip.innerHTML = `<b>${fmt(p.y, mt.d)} ${mt.unit}</b>${mt.id === "wfh" ? ` při ${fmtVal(p.x)} cm` : ""}<br>${pc == null ? "mimo rozsah normy" : fmtPct(pc) + " percentil"}<br>${fmtDate(p.date)} · ${fmtAge(o.birth, p.date)}`;
+    // hodnoty percentilů ve věku (u wfh při výšce) bodu; svislá čárka ukazuje, mezi které percentily měření patří
+    const c = centiles(ref, mt.id, sex, p.x, p.lying), at = c ? c.filter(v => v < p.y).length : 0, d = c && c[6] >= 20 ? 1 : mt.d;
+    const table = c ? `<div class="pcts${at === 7 ? " over" : ""}">${PCT.map((q, k) => `<span${k === at ? ' class="at"' : ""}><i>${q}.</i>${fmt(c[k], d)}</span>`).join("")}</div>` : "";
+    tip.innerHTML = `<b>${fmt(p.y, mt.d)} ${mt.unit}</b>${mt.id === "wfh" ? ` při ${fmtVal(p.x)} cm` : ""}<br>${pc == null ? "mimo rozsah normy" : fmtPct(pc) + " percentil"}<br>${fmtDate(p.date)} · ${fmtAge(o.birth, p.date)}${table}`;
     tip.hidden = false;
     const w = tip.offsetWidth, h = tip.offsetHeight, k = svg.clientWidth / W, px = X(p.x) * k, py = Y(p.y) * k;
     tip.style.left = Math.max(0, Math.min(box.clientWidth - w, px - w / 2)) + "px";
@@ -652,6 +659,7 @@ function renderCharts(c, rows){
   }
 }
 function renderLog(c, rows){
+  $("logCount").textContent = `(${rows.length})`;
   if (!rows.length) { $("log").innerHTML = `<div class="empty" style="margin-top:8px">Zatím žádná měření.</div>`; return; }
   const cell = (r, t, u) => r[t] == null ? "<td>–</td>" : `<td>${fmtVal(r[t])}<span class="u"> ${u}</span><small>${fmtPct(pctOf(c, t, r.date, r[t]))}</small></td>`;
   $("log").innerHTML = `<table><thead><tr><th>Datum</th><th>Hmotn.<small>kg</small></th><th>Výška<small>cm</small></th><th>Hlava<small>cm</small></th><th class="bmi">BMI</th><th></th></tr></thead><tbody>${[...rows].reverse().map(r => {
