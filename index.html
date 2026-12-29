@@ -181,7 +181,7 @@ th small{display:none;font-weight:400;color:var(--mut)}
     <li>BMI a hmotnost k výšce se počítají jen z hodnot zapsaných ke stejnému dni.</li>
   </ul></details>
   <div class="sub"><b>Pomůcka, ne náhrada lékaře.</b> O růstu vypovídá průběh křivky v čase, ne jedno měření. Pokud se křivka výrazně odchýlí od svého pásma, poraďte se s pediatrem.</div>
-  <div class="meta" style="margin-top:6px">Data ověřena 29. 12. 2026 · verze 1.3.0</div>
+  <div class="meta" style="margin-top:6px">Data ověřena 29. 12. 2026 · verze 1.3.1</div>
 </section>
 </main>
 <script>
@@ -550,7 +550,9 @@ function drawChart(box, o) { // o: metric, ref, sex, birth, pts, win, zero, lyin
   const clip = "c-" + mt.id, all = pts.filter(p => mt.id !== "wfh" || dm.vis.includes(p));
   s += `<clipPath id="${clip}"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath><g clip-path="url(#${clip})"><path d="M${all.map(p => `${f1(X(p.x))},${f1(Y(p.y))}`).join("L")}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round"/></g>`;
   if (!all.length) s = s.replace(/<g clip-path.*$/, "");
-  for (const p of dm.vis) s += `<circle class="pt" cx="${f1(X(p.x))}" cy="${f1(Y(p.y))}" r="4" fill="var(--acc)" stroke="var(--card)" stroke-width="1.5"/>`;
+  // Když se body překrývají (aspoň čtvrtina je blíž než průměr značky), kreslí se malé a bez okraje, aby nezakryly křivku.
+  const tight = dm.vis.filter((p, i) => i && Math.hypot(X(p.x) - X(dm.vis[i - 1].x), Y(p.y) - Y(dm.vis[i - 1].y)) < 10).length, dense = tight > 0 && tight >= (dm.vis.length - 1) / 4;
+  for (const p of dm.vis) s += `<circle class="pt" cx="${f1(X(p.x))}" cy="${f1(Y(p.y))}" ${dense ? 'r="2.2"' : 'r="4" stroke="var(--card)" stroke-width="1.5"'} fill="var(--acc)"/>`;
   s += `<circle class="hl" r="7" fill="none" stroke="var(--acc)" stroke-width="2" visibility="hidden"/>`;
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" tabindex="0" aria-label="${mt.title}, ${dm.vis.length} měření; hodnoty jsou v tabulce níže">${s}</svg><div class="tip" hidden></div>`;
   const svg = box.firstChild, tip = box.lastChild, hl = svg.querySelector(".hl"); let cur = -1;
