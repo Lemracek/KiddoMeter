@@ -41,6 +41,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #charts .card{margin:0;min-width:0}
 .plot{position:relative}
 .plot svg{display:block;width:100%;touch-action:pan-y}
+.plot svg:focus:not(:focus-visible){outline:none}
 .plot text{font-size:11.5px;fill:var(--mut)}
 .tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 3px 12px #0002;padding:6px 9px;font-size:.84rem;white-space:nowrap;z-index:2}
 .tip b{font-size:1rem}
@@ -85,7 +86,8 @@ th small{display:none;font-weight:400;color:var(--mut)}
 
 <div id="content">
 <section class="card">
-  <h2 id="lastHead">Poslední měření</h2>
+  <div class="flex" style="margin:0 0 12px"><label for="ageSel" style="margin:0">Věk dnes</label><select id="ageSel" style="width:auto;max-width:100%;font-weight:600"></select></div>
+  <h2>Poslední měření</h2>
   <div class="kpis" id="kpis"></div>
 </section>
 
@@ -163,7 +165,7 @@ th small{display:none;font-weight:400;color:var(--mut)}
     <li>BMI a hmotnost k výšce se počítají jen z hodnot zapsaných ke stejnému dni.</li>
   </ul></details>
   <div class="sub"><b>Pomůcka, ne náhrada lékaře.</b> O růstu vypovídá průběh křivky v čase, ne jedno měření. Pokud se křivka výrazně odchýlí od svého pásma, poraďte se s pediatrem.</div>
-  <div class="meta" style="margin-top:6px">Data ověřena 29. 12. 2026 · verze 1.0.0</div>
+  <div class="meta" style="margin-top:6px">Data ověřena 29. 12. 2026 · verze 1.1.0</div>
 </section>
 </main>
 <script>
@@ -208,6 +210,22 @@ function fmtAge(birth, date) {
   if (m < 24) return `${m} ${m < 5 ? "měsíce" : "měsíců"}`;
   const y = Math.floor(m / 12);
   return `${y} ${y < 5 ? "roky" : "let"}${m % 12 ? ` ${m % 12} měs.` : ""}`;
+}
+const plural = (n, one, few, many) => `${n} ${n === 1 ? one : n > 1 && n < 5 ? few : many}`;
+// Věk v různých jednotkách: [{id, text}]
+function ageUnits(birth, date) {
+  const [y1, m1, d1] = birth.split("-").map(Number), [y2, m2, d2] = date.split("-").map(Number), days = ageDays(birth, date);
+  if (days < 0) return [{ id: "d", text: "před narozením" }];
+  const m = (y2 - y1) * 12 + m2 - m1 - (d2 < d1 ? 1 : 0), D = n => plural(n, "den", "dny", "dní"), M = n => plural(n, "měsíc", "měsíce", "měsíců");
+  const ay = y1 + Math.floor((m1 - 1 + m) / 12), am = (m1 - 1 + m) % 12; // poslední „měsíčiny“
+  const rest = Date.UTC(y2, m2 - 1, d2) / DAY - Date.UTC(ay, am, Math.min(d1, new Date(Date.UTC(ay, am + 1, 0)).getUTCDate())) / DAY;
+  const join = (...a) => a.filter(Boolean).join(" ") || "0 dní", y = Math.floor(m / 12), w = Math.floor(days / 7);
+  const out = [];
+  if (y) out.push({ id: "ym", text: join(plural(y, "rok", "roky", "let"), m % 12 && M(m % 12), rest && D(rest)) });
+  if (m) out.push({ id: "md", text: join(M(m), rest && D(rest)) });
+  if (w) out.push({ id: "wd", text: join(plural(w, "týden", "týdny", "týdnů"), days % 7 && D(days % 7)) });
+  out.push({ id: "d", text: D(days) });
+  return out;
 }
 function parseNum(s) {
   s = String(s).trim().replace(/\s/g, "").replace(/(kg|cm|g)$/i, "").replace(",", ".");
@@ -490,7 +508,7 @@ function ageAxis(x0, x1) {
 }
 function drawChart(box, o) { // o: metric, ref, sex, birth, pts, win, zero, lying
   const { metric: mt, ref, sex, pts, lying } = o;
-  const W = Math.max(280, box.clientWidth), H = Math.round(Math.min(360, Math.max(270, W * 0.62)));
+  const W = Math.max(280, box.clientWidth), H = Math.round(W < 520 ? W * 1.1 : Math.min(360, W * 0.62));
   const L = 38, R = 32, T = 10, B = 40, dm = chartDomain(mt.id, ref, sex, pts, o.win, o.zero, lying);
   const X = x => L + (x - dm.x0) / (dm.x1 - dm.x0) * (W - L - R), Y = y => H - B - (y - dm.y0) / (dm.y1 - dm.y0) * (H - T - B);
   const f1 = v => v.toFixed(1), n = v => String(Math.round(v * 100) / 100).replace(".", ",");
@@ -534,7 +552,9 @@ function drawChart(box, o) { // o: metric, ref, sex, birth, pts, win, zero, lyin
     if (!dm.vis.length) return; const r = svg.getBoundingClientRect(), k = W / r.width, x = (e.clientX - r.left) * k, y = (e.clientY - r.top) * k;
     let bi = 0, bd = Infinity; dm.vis.forEach((p, i) => { const d = Math.abs(X(p.x) - x) + 0.15 * Math.abs(Y(p.y) - y); if (d < bd) { bd = d; bi = i; } }); show(bi);
   };
-  svg.addEventListener("pointermove", near); svg.addEventListener("pointerdown", near);
+  // Myš: popisek při přejetí. Dotyk: až po klepnutí (click), takže posouvání stránky nic neukáže; druhé klepnutí na týž bod popisek skryje.
+  svg.addEventListener("pointermove", e => { if (e.pointerType !== "touch") near(e); });
+  svg.addEventListener("click", e => { const was = cur; near(e); if (e.pointerType === "touch" && was === cur) show(-1); });
   svg.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") show(-1); });
   svg.addEventListener("blur", () => show(-1));
   svg.addEventListener("keydown", e => {
@@ -551,7 +571,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const FIELDS = ["hmotnost", "vyska", "hlava"];
 const RANGES = [["all","Vše"],["91","3 měsíce"],["365.25","1 rok"],["730.5","2 roky"],["1826.25","5 let"],["18","0–18 let"]];
-let mem = emptyData(), ui = { child: null, range: "all", ref: "cz", zero: true }, storageOK = true, dirty = false;
+let mem = emptyData(), ui = { child: null, range: "all", ref: "cz", zero: true, age: "ym" }, storageOK = true, dirty = false;
 try {
   const raw = localStorage.getItem(KEY); if (raw) mem = Object.assign(emptyData(), JSON.parse(raw));
   ui = Object.assign(ui, JSON.parse(localStorage.getItem(KEY_UI) || "{}"));
@@ -601,7 +621,8 @@ function renderKpis(c, rows){
     return `<div class="kpi"><span class="meta">${mt.title.replace(" k věku", "")}</span><b>${fmtVal(a[t])} ${mt.unit}</b>${p == null ? "mimo rozsah normy" : fmtPct(p) + " percentil"}<div class="meta">${fmtDate(a.date)}${b ? `<br>${diff < 0 ? "−" : "+"}${fmtVal(Math.abs(diff))} ${mt.unit} od ${fmtDate(b.date)}` : ""}</div></div>`;
   });
   $("kpis").innerHTML = list.join("");
-  $("lastHead").textContent = `Poslední měření${c.name ? " – " + c.name : ""}, věk dnes ${fmtAge(c.birth, todayISO())}`;
+  const ages = ageUnits(c.birth, todayISO()), cur = ages.find(a => a.id === ui.age) || ages[0];
+  $("ageSel").innerHTML = ages.map(a => `<option value="${a.id}" ${a === cur ? "selected" : ""}>${a.text}</option>`).join("");
 }
 // Období se počítá zpět od posledního měření, aby v něm vždy byla data.
 function windowOf(c, rows){
@@ -720,6 +741,7 @@ $("log").onclick = e => {
 // ---------- filtry ----------
 $("range").onclick = e => { if (e.target.dataset.v) { ui.range = e.target.dataset.v; saveUi(); render(); } };
 $("refSel").onclick = e => { if (e.target.dataset.v) { ui.ref = e.target.dataset.v; saveUi(); render(); } };
+$("ageSel").onchange = e => { ui.age = e.target.value; saveUi(); };
 $("zero").onchange = e => { ui.zero = e.target.checked; saveUi(); render(); };
 
 // ---------- import a export ----------

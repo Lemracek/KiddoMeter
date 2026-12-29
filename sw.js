@@ -1,6 +1,6 @@
 // Service worker: aplikace funguje i bez připojení.
 // Stránku bere přednostně ze sítě (aby se projevily aktualizace), při výpadku z mezipaměti.
-const CACHE = "kiddometer-1.0.0";
+const CACHE = "kiddometer-1.1.0";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 
 self.addEventListener("install", e => {
