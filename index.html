@@ -7,8 +7,19 @@
 <meta name="theme-color" content="#0f766e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
+<script>
+// Vzhled se nastaví ještě před vykreslením, aby stránka neproblikla světle. Volba: auto (podle systému) | light | dark
+const sysDark = matchMedia("(prefers-color-scheme: dark)");
+function applyTheme(t) {
+  const dark = t === "dark" || (t !== "light" && sysDark.matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.querySelector("meta[name=theme-color]").content = dark ? "#1f1f1d" : "#0f766e";
+}
+try { applyTheme(JSON.parse(localStorage.getItem("kiddometer-ui") || "{}").theme); } catch (e) { applyTheme("auto"); }
+</script>
 <style>
-:root{color-scheme:light;--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--mut:#63625d;--line:#e3e1da;--wait:#8a5200;--bad:#b42318;--badbg:#fdecea;--acc:#0f766e;--ref:#a3a199;--refmid:#6b6a65}
+:root{color-scheme:light;--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--mut:#63625d;--line:#e3e1da;--wait:#8a5200;--bad:#b42318;--badbg:#fdecea;--acc:#0f766e;--ref:#a3a199;--refmid:#6b6a65;--soft:#eceae3;--field:#fff;--onacc:#fff;--grid:#e9e7e0;--tick:#c9c7bf;--shadow:#0002}
+:root[data-theme=dark]{color-scheme:dark;--bg:#151514;--card:#1f1f1d;--ink:#ecebe6;--mut:#aeaca4;--line:#3a3935;--wait:#e5b055;--bad:#ffa198;--badbg:#46211e;--acc:#3dbfae;--ref:#7f7d76;--refmid:#c0beb6;--soft:#34332f;--field:#292826;--onacc:#06211d;--grid:#32312e;--tick:#5b5953;--shadow:#000a}
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 main{max-width:1120px;margin:0 auto;padding:16px 14px 60px}
@@ -19,10 +30,10 @@ h3{font-size:1rem;margin:1em 0 .4em}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
 label{display:block;font-size:.85rem;color:var(--mut);margin:.5em 0 .2em}
 input,select,button,textarea{font:inherit}
-input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:0 10px}
-button,.btn{border:0;border-radius:8px;padding:9px 14px;background:var(--acc);color:#fff;cursor:pointer;min-height:42px}
-button.sec,.btn.sec{background:#eceae3;color:var(--ink)}
+button,.btn{border:0;border-radius:8px;padding:9px 14px;background:var(--acc);color:var(--onacc);cursor:pointer;min-height:42px}
+button.sec,.btn.sec{background:var(--soft);color:var(--ink)}
 button.danger{background:var(--badbg);color:var(--bad)}
 button:disabled{opacity:.45;cursor:not-allowed}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -33,8 +44,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .kpi b{display:block;font-size:1.5rem;line-height:1.25}
 .seg{display:flex;flex-wrap:wrap;gap:4px}
-.seg button{background:#eceae3;color:var(--ink);padding:7px 11px;font-size:.9rem;min-height:38px}
-.seg button[aria-pressed=true]{background:var(--acc);color:#fff}
+.seg button{background:var(--soft);color:var(--ink);padding:7px 11px;font-size:.9rem;min-height:38px}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--onacc)}
 .filters{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
 .chk{display:flex;gap:7px;align-items:center;margin:0;color:var(--ink);font-size:.92rem;min-height:38px}.chk input{width:18px;height:18px}
 #charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:12px}
@@ -43,7 +54,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .plot svg{display:block;width:100%;touch-action:pan-y}
 .plot svg:focus:not(:focus-visible){outline:none}
 .plot text{font-size:11.5px;fill:var(--mut)}
-.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 3px 12px #0002;padding:6px 9px;font-size:.84rem;white-space:nowrap;z-index:2}
+.tip{position:absolute;pointer-events:none;background:var(--field);border:1px solid var(--line);border-radius:8px;box-shadow:0 3px 12px var(--shadow);padding:6px 9px;font-size:.84rem;white-space:nowrap;z-index:2}
 .tip b{font-size:1rem}
 .pcts{display:flex;margin-top:5px;padding-top:5px;border-top:1px solid var(--line);font-size:.76rem;font-variant-numeric:tabular-nums}
 .pcts span{flex:1;text-align:center;padding:0 3px;border-left:2px solid transparent}.pcts i{display:block;font-style:normal;color:var(--mut)}
@@ -66,7 +77,8 @@ th small{display:none;font-weight:400;color:var(--mut)}
 </head>
 <body>
 <main>
-<h1>KiddoMeter</h1>
+<div class="flex" style="margin:0;justify-content:space-between"><h1>KiddoMeter</h1>
+<select id="themeSel" aria-label="Vzhled aplikace" title="Vzhled aplikace" style="width:auto;font-size:.9rem"><option value="auto">◐ Podle systému</option><option value="light">☀ Světlý</option><option value="dark">☾ Tmavý</option></select></div>
 <div class="sub">Růstové křivky dítěte podle českých norem a WHO</div>
 <div id="syncBadge" class="meta" style="margin-top:8px" aria-live="polite"></div>
 
@@ -169,7 +181,7 @@ th small{display:none;font-weight:400;color:var(--mut)}
     <li>BMI a hmotnost k výšce se počítají jen z hodnot zapsaných ke stejnému dni.</li>
   </ul></details>
   <div class="sub"><b>Pomůcka, ne náhrada lékaře.</b> O růstu vypovídá průběh křivky v čase, ne jedno měření. Pokud se křivka výrazně odchýlí od svého pásma, poraďte se s pediatrem.</div>
-  <div class="meta" style="margin-top:6px">Data ověřena 29. 12. 2026 · verze 1.2.0</div>
+  <div class="meta" style="margin-top:6px">Data ověřena 29. 12. 2026 · verze 1.3.0</div>
 </section>
 </main>
 <script>
@@ -519,10 +531,10 @@ function drawChart(box, o) { // o: metric, ref, sex, birth, pts, win, zero, lyin
   let s = "";
   const ys = niceStep(dm.y1 - dm.y0, 6);
   for (let v = Math.ceil(dm.y0 / ys) * ys; v <= dm.y1 + 1e-9; v += ys)
-    s += `<line x1="${L}" x2="${W - R}" y1="${f1(Y(v))}" y2="${f1(Y(v))}" stroke="#e9e7e0"/><text x="${L - 6}" y="${f1(Y(v) + 4)}" text-anchor="end">${n(v)}</text>`;
+    s += `<line x1="${L}" x2="${W - R}" y1="${f1(Y(v))}" y2="${f1(Y(v))}" stroke="var(--grid)"/><text x="${L - 6}" y="${f1(Y(v) + 4)}" text-anchor="end">${n(v)}</text>`;
   const ax = mt.id === "wfh" ? { k: 1, step: niceStep(dm.x1 - dm.x0, 7), name: "délka / výška (cm)" } : ageAxis(dm.x0, dm.x1);
   for (let v = Math.ceil(dm.x0 / ax.k / ax.step - 1e-9) * ax.step; v * ax.k <= dm.x1 + 1e-9; v += ax.step)
-    s += `<line x1="${f1(X(v * ax.k))}" x2="${f1(X(v * ax.k))}" y1="${H - B}" y2="${H - B + 4}" stroke="#c9c7bf"/><text x="${f1(X(v * ax.k))}" y="${H - B + 17}" text-anchor="middle">${n(v)}</text>`;
+    s += `<line x1="${f1(X(v * ax.k))}" x2="${f1(X(v * ax.k))}" y1="${H - B}" y2="${H - B + 4}" stroke="var(--tick)"/><text x="${f1(X(v * ax.k))}" y="${H - B + 17}" text-anchor="middle">${n(v)}</text>`;
   s += `<text x="${(L + W - R) / 2}" y="${H - 5}" text-anchor="middle">${ax.name}</text>`;
   // percentily
   const [r0, r1] = refRange(ref, mt.id, sex, lying), a = Math.max(r0, dm.x0), b = Math.min(r1, dm.x1), cs = [];
@@ -538,7 +550,7 @@ function drawChart(box, o) { // o: metric, ref, sex, birth, pts, win, zero, lyin
   const clip = "c-" + mt.id, all = pts.filter(p => mt.id !== "wfh" || dm.vis.includes(p));
   s += `<clipPath id="${clip}"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath><g clip-path="url(#${clip})"><path d="M${all.map(p => `${f1(X(p.x))},${f1(Y(p.y))}`).join("L")}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round"/></g>`;
   if (!all.length) s = s.replace(/<g clip-path.*$/, "");
-  for (const p of dm.vis) s += `<circle class="pt" cx="${f1(X(p.x))}" cy="${f1(Y(p.y))}" r="4" fill="var(--acc)" stroke="#fff" stroke-width="1.5"/>`;
+  for (const p of dm.vis) s += `<circle class="pt" cx="${f1(X(p.x))}" cy="${f1(Y(p.y))}" r="4" fill="var(--acc)" stroke="var(--card)" stroke-width="1.5"/>`;
   s += `<circle class="hl" r="7" fill="none" stroke="var(--acc)" stroke-width="2" visibility="hidden"/>`;
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" tabindex="0" aria-label="${mt.title}, ${dm.vis.length} měření; hodnoty jsou v tabulce níže">${s}</svg><div class="tip" hidden></div>`;
   const svg = box.firstChild, tip = box.lastChild, hl = svg.querySelector(".hl"); let cur = -1;
@@ -578,7 +590,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const FIELDS = ["hmotnost", "vyska", "hlava"];
 const RANGES = [["all","Vše"],["91","3 měsíce"],["365.25","1 rok"],["730.5","2 roky"],["1826.25","5 let"],["18","0–18 let"]];
-let mem = emptyData(), ui = { child: null, range: "all", ref: "cz", zero: true, age: "ym" }, storageOK = true, dirty = false;
+let mem = emptyData(), ui = { child: null, range: "all", ref: "cz", zero: true, age: "ym", theme: "auto" }, storageOK = true, dirty = false;
 try {
   const raw = localStorage.getItem(KEY); if (raw) mem = Object.assign(emptyData(), JSON.parse(raw));
   ui = Object.assign(ui, JSON.parse(localStorage.getItem(KEY_UI) || "{}"));
@@ -750,6 +762,9 @@ $("log").onclick = e => {
 $("range").onclick = e => { if (e.target.dataset.v) { ui.range = e.target.dataset.v; saveUi(); render(); } };
 $("refSel").onclick = e => { if (e.target.dataset.v) { ui.ref = e.target.dataset.v; saveUi(); render(); } };
 $("ageSel").onchange = e => { ui.age = e.target.value; saveUi(); };
+$("themeSel").value = ui.theme;
+$("themeSel").onchange = e => { ui.theme = e.target.value; applyTheme(ui.theme); saveUi(); };
+sysDark.addEventListener("change", () => applyTheme(ui.theme));
 $("zero").onchange = e => { ui.zero = e.target.checked; saveUi(); render(); };
 
 // ---------- import a export ----------
